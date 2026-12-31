@@ -1,0 +1,8 @@
+/target/
+/local/
+*.gba
+*.sfc
+*.smc
+*.fig
+*.swc
+*.sav
