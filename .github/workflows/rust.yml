@@ -6,10 +6,37 @@ permissions:
   contents: read
 jobs:
   host:
-    runs-on: ubuntu-latest
+    # Old-enough glibc baseline for current SteamOS x86_64.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - run: rustc --version && cargo --version
       - run: cargo test --all-targets
       - run: cargo check --no-default-features --lib
       - run: cargo build --release
+      - name: Generate original SNES smoke programs
+        run: |
+          python3 tools/make_smoke_roms.py smoke-kit
+          target/release/sneezyboy inspect smoke-kit/smoke-lorom.sfc | tee smoke-kit/lorom-inspect.txt
+          target/release/sneezyboy inspect smoke-kit/smoke-hirom.sfc | tee smoke-kit/hirom-inspect.txt
+          target/release/sneezyboy inspect smoke-kit/smoke-lorom-headered.smc | tee smoke-kit/headered-inspect.txt
+          grep -F 'Legacy mapping: LoRom' smoke-kit/lorom-inspect.txt
+          grep -F 'Legacy mapping: HiRom' smoke-kit/hirom-inspect.txt
+          grep -F 'Copier header: true' smoke-kit/headered-inspect.txt
+          grep -F 'CRC32: D3C4311B' smoke-kit/lorom-inspect.txt
+          grep -F 'CRC32: D3C4311B' smoke-kit/headered-inspect.txt
+          grep -F 'CRC32: 75E3D99E' smoke-kit/hirom-inspect.txt
+          grep -F 'Checksum pair valid: true' smoke-kit/lorom-inspect.txt
+          grep -F 'Checksum pair valid: true' smoke-kit/hirom-inspect.txt
+          cp target/release/sneezyboy smoke-kit/
+          cp tools/prepare-test.sh smoke-kit/
+          cp tools/make_smoke_roms.py smoke-kit/
+          cp docs/today-test.md smoke-kit/TESTING.md
+          cp COPYING smoke-kit/
+          bash -n smoke-kit/prepare-test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sneezyboy-phase1-linux-x86_64
+          path: smoke-kit/
+          if-no-files-found: error
+          retention-days: 30
